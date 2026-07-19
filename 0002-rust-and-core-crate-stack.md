@@ -28,5 +28,5 @@ Cargo workspace, one crate per architectural layer (`termcaps`, `statedoc`, `sce
 
 ## Action items
 
-1. [ ] Reserve `sightline` on crates.io before the repo is public.
+1. [x] Reserve `sightline` on crates.io before the repo is public. (Published placeholder 0.0.0 on 2026-07-18.)
 2. [ ] Pin MSRV and `BehaviorVersion`; wire clippy + rustfmt in CI from commit one.

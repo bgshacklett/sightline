@@ -1,0 +1,10 @@
+[package]
+name = "sightline"
+version = "0.0.0"
+description = "Read-only AWS state observation TUI. Name reserved; under active development."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
