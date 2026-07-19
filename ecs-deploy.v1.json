@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sightline.dev/schemas/statedoc/ecs-deploy.v1.json",
+  "title": "statedoc/ecs-deploy/v1 — section payloads",
+  "$comment": "DRAFT 0.1. Defines the `sections` payloads for the ecs-deploy domain; the envelope (identity, section status, errors, sequence) is statedoc-envelope/v1 per SPEC-statedoc.md. Enum-valued fields use `type: string` + `x-sightline-known-values` so validation never rejects values AWS adds (SPEC-statedoc versioning rule 3); known values are extracted verbatim from the published AWS service models, referenced via `x-aws-enum-source`. revision: 1",
+  "type": "object",
+  "properties": {
+    "service":    { "$ref": "#/$defs/service" },
+    "task_sets":  { "$ref": "#/$defs/task_sets" },
+    "deployment": { "$ref": "#/$defs/deployment" },
+    "lifecycle":  { "$ref": "#/$defs/lifecycle" },
+    "traffic":    { "$ref": "#/$defs/traffic" },
+    "alarms":     { "$ref": "#/$defs/alarms" }
+  },
+  "$defs": {
+    "timestamp": { "type": "string", "format": "date-time" },
+
+    "service": {
+      "$comment": "source: ecs:DescribeServices",
+      "type": "object",
+      "required": ["name", "cluster", "status", "deployment_controller", "desired_count", "running_count", "pending_count"],
+      "properties": {
+        "name":    { "type": "string" },
+        "cluster": { "type": "string" },
+        "status":  { "type": "string", "x-sightline-known-values": ["ACTIVE", "DRAINING", "INACTIVE"] },
+        "deployment_controller": {
+          "type": "string",
+          "x-sightline-known-values": ["ECS", "CODE_DEPLOY", "EXTERNAL"],
+          "x-aws-enum-source": "ecs#DeploymentControllerType",
+          "$comment": "v1 documents are only produced for CODE_DEPLOY; field present so consumers can assert it"
+        },
+        "launch_type": {
+          "type": ["string", "null"],
+          "x-sightline-known-values": ["EC2", "FARGATE", "EXTERNAL", "MANAGED_INSTANCES"],
+          "x-aws-enum-source": "ecs#LaunchType",
+          "$comment": "null when the service uses a capacity provider strategy instead"
+        },
+        "desired_count": { "type": "integer", "minimum": 0 },
+        "running_count": { "type": "integer", "minimum": 0 },
+        "pending_count": { "type": "integer", "minimum": 0 },
+        "task_definition": { "type": "string", "$comment": "family:revision of the service-level task definition" }
+      }
+    },
+
+    "task_sets": {
+      "$comment": "source: ecs:DescribeServices taskSets[]",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "ecs_status", "stability_status", "scale_percent", "computed_desired_count", "running_count", "pending_count"],
+        "properties": {
+          "id":          { "type": "string" },
+          "external_id": {
+            "type": ["string", "null"],
+            "$comment": "CodeDeploy deployment ID when started_by = CODE_DEPLOY — the ECS↔CodeDeploy correlation key"
+          },
+          "started_by":  { "type": ["string", "null"] },
+          "ecs_status": {
+            "type": "string",
+            "x-sightline-known-values": ["PRIMARY", "ACTIVE", "DRAINING"],
+            "$comment": "ECS-side role of the task set"
+          },
+          "stability_status": {
+            "type": "string",
+            "x-sightline-known-values": ["STEADY_STATE", "STABILIZING"],
+            "x-aws-enum-source": "ecs#StabilityStatus"
+          },
+          "stability_status_at": { "$ref": "#/$defs/timestamp" },
+          "scale_percent": { "type": "number", "minimum": 0, "$comment": "ecs TaskSet.scale (unit is always PERCENT per ecs#ScaleUnit)" },
+          "computed_desired_count": { "type": "integer", "minimum": 0 },
+          "running_count": { "type": "integer", "minimum": 0 },
+          "pending_count": { "type": "integer", "minimum": 0 },
+          "task_definition": { "type": "string" },
+          "created_at": { "$ref": "#/$defs/timestamp" }
+        }
+      }
+    },
+
+    "deployment": {
+      "$comment": "source: codedeploy:GetDeployment (+ GetDeploymentConfig for traffic_routing)",
+      "type": "object",
+      "required": ["deployment_id", "status", "application", "deployment_group", "config_name"],
+      "properties": {
+        "deployment_id":    { "type": "string" },
+        "application":      { "type": "string" },
+        "deployment_group": { "type": "string" },
+        "config_name":      { "type": "string" },
+        "status": {
+          "type": "string",
+          "x-sightline-known-values": ["Created", "Queued", "InProgress", "Baking", "Succeeded", "Failed", "Stopped", "Ready"],
+          "x-aws-enum-source": "codedeploy#DeploymentStatus",
+          "$comment": "Baking = post-shift wait window; Ready = replacement provisioned, awaiting traffic-shift approval when DeploymentReadyAction gates it"
+        },
+        "creator": {
+          "type": "string",
+          "x-sightline-known-values": ["user", "autoscaling", "codeDeployRollback", "CodeDeploy", "CodeDeployAutoUpdate", "CloudFormation", "CloudFormationRollback", "autoscalingTermination"],
+          "x-aws-enum-source": "codedeploy#DeploymentCreator"
+        },
+        "created_at":  { "$ref": "#/$defs/timestamp" },
+        "complete_at": { "type": ["string", "null"], "format": "date-time" },
+        "traffic_routing": {
+          "type": ["object", "null"],
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "x-sightline-known-values": ["TimeBasedCanary", "TimeBasedLinear", "AllAtOnce"],
+              "x-aws-enum-source": "codedeploy#TrafficRoutingType"
+            },
+            "step_percent":     { "type": ["number", "null"], "$comment": "canary/linear percentage per step" },
+            "interval_minutes": { "type": ["integer", "null"] }
+          },
+          "$comment": "null when GetDeploymentConfig failed → section status degraded"
+        },
+        "auto_rollback_events": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-sightline-known-values": ["DEPLOYMENT_FAILURE", "DEPLOYMENT_STOP_ON_ALARM", "DEPLOYMENT_STOP_ON_REQUEST"],
+            "x-aws-enum-source": "codedeploy#AutoRollbackEvent"
+          }
+        },
+        "rollback": {
+          "type": ["object", "null"],
+          "properties": {
+            "rollback_deployment_id":   { "type": ["string", "null"] },
+            "triggering_deployment_id": { "type": ["string", "null"] },
+            "message":                  { "type": ["string", "null"] }
+          },
+          "$comment": "codedeploy#RollbackInfo; non-null on rollback-related deployments"
+        },
+        "error": {
+          "type": ["object", "null"],
+          "properties": {
+            "code":    { "type": ["string", "null"] },
+            "message": { "type": ["string", "null"] }
+          },
+          "$comment": "codedeploy DeploymentInfo.errorInformation on Failed deployments"
+        }
+      }
+    },
+
+    "lifecycle": {
+      "$comment": "source: codedeploy:GetDeploymentTarget (ECSTarget.lifecycleEvents[])",
+      "type": "object",
+      "required": ["target_status", "events"],
+      "properties": {
+        "target_status": {
+          "type": "string",
+          "x-sightline-known-values": ["Pending", "InProgress", "Succeeded", "Failed", "Skipped", "Unknown", "Ready"],
+          "x-aws-enum-source": "codedeploy#TargetStatus"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "status"],
+            "properties": {
+              "name":   { "type": "string", "$comment": "e.g. BeforeInstall, AfterAllowTestTraffic — hook names are user-extensible, never a closed set" },
+              "status": {
+                "type": "string",
+                "x-sightline-known-values": ["Pending", "InProgress", "Succeeded", "Failed", "Skipped", "Unknown"],
+                "x-aws-enum-source": "codedeploy#LifecycleEventStatus"
+              },
+              "start_at": { "type": ["string", "null"], "format": "date-time" },
+              "end_at":   { "type": ["string", "null"], "format": "date-time" },
+              "diagnostics_error_code": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+
+    "traffic": {
+      "$comment": "source: codedeploy:GetDeploymentTarget (ECSTarget.taskSetsInfo[])",
+      "type": "object",
+      "required": ["task_sets"],
+      "properties": {
+        "task_sets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["task_set_id", "traffic_weight"],
+            "properties": {
+              "task_set_id": { "type": "string", "$comment": "maps AWS shape field `identifer` [sic — misspelled in the official model]; joins to task_sets[].id" },
+              "label": {
+                "type": ["string", "null"],
+                "x-sightline-known-values": ["Blue", "Green"],
+                "x-aws-enum-source": "codedeploy#TargetLabel"
+              },
+              "traffic_weight": { "type": "number", "minimum": 0, "maximum": 100 },
+              "target_group":  { "type": ["string", "null"] },
+              "desired_count": { "type": ["integer", "null"] },
+              "running_count": { "type": ["integer", "null"] },
+              "pending_count": { "type": ["integer", "null"] }
+            }
+          }
+        }
+      }
+    },
+
+    "alarms": {
+      "$comment": "source: deployment group alarmConfiguration (cached discovery join) + cloudwatch:DescribeAlarms",
+      "type": "object",
+      "required": ["enabled", "alarms"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "ignore_poll_alarm_failure": { "type": "boolean" },
+        "alarms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "state"],
+            "properties": {
+              "name":  { "type": "string" },
+              "state": {
+                "type": "string",
+                "x-sightline-known-values": ["OK", "ALARM", "INSUFFICIENT_DATA"],
+                "x-aws-enum-source": "cloudwatch#StateValue"
+              },
+              "state_updated_at": { "type": ["string", "null"], "format": "date-time" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
