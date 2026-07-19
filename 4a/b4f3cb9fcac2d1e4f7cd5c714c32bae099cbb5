@@ -1,0 +1,37 @@
+Cargo.toml
+  s_c29daec0cf613c::t_df29baf550896f 1-9
+crates/sightline/LICENSE-MIT
+  s_c29daec0cf613c::t_0fa805668ba678 1-21
+crates/sightline/LICENSE-APACHE
+  s_c29daec0cf613c::t_0fa805668ba678 1-202
+crates/sightline/Cargo.toml
+  s_c29daec0cf613c::t_ecced2f32fc068 1-10
+crates/sightline/src/main.rs
+  s_c29daec0cf613c::t_c23a99ff2aea76 1-3
+LICENSE-MIT
+  s_c29daec0cf613c::t_872a922a0218a4 1-21
+0002-rust-and-core-crate-stack.md
+  s_c29daec0cf613c::t_c12f4b1de67d3d 31
+LICENSE-APACHE
+  s_c29daec0cf613c::t_4c32bd4de565fe 1-202
+.gitignore
+  s_c29daec0cf613c::t_e20ef445a7181b 1
+Cargo.lock
+  s_c29daec0cf613c::t_ab452bc36a7b85 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "4ab4f3cb9fcac2d1e4f7cd5c714c32bae099cbb5",
+  "prompts": {},
+  "sessions": {
+    "s_c29daec0cf613c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cbf24894-0947-49a3-a32c-58f36de87395",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Brian G. Shacklett <brian@digital-traffic.net>"
+    }
+  }
+}
